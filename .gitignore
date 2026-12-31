@@ -1,0 +1,29 @@
+# Build outputs & binaries
+bin/
+obj/
+dist/
+build/
+*.exe
+*.dll
+*.pdb
+*.log
+
+# Personal configs & runtime state
+config.ini
+config.json
+shot_config.json
+配置.ini
+state.dat
+local.properties
+*.jks
+*.keystore
+
+# OS / IDE / Cache
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.gradle/
+__pycache__/
+*.pyc
+.venv/
