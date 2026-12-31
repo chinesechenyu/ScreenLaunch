@@ -210,6 +210,16 @@ namespace QQWeixinSmartLauncher
                 {
                     forceSettingsUi = true;
                 }
+                else if (string.Equals(arg, "--hotkey-daemon", StringComparison.OrdinalIgnoreCase))
+                {
+                    return HotkeyService.RunDaemon();
+                }
+                else if (string.Equals(arg, "--hotkey-stop", StringComparison.OrdinalIgnoreCase))
+                {
+                    HotkeyService.StopDaemon();
+                    HotkeyService.SetAutoStart(false);
+                    return 0;
+                }
                 else if (string.Equals(arg, "--log", StringComparison.OrdinalIgnoreCase))
                 {
                     config.EnableLog = true;
@@ -1780,12 +1790,13 @@ namespace QQWeixinSmartLauncher
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 3,
+                ColumnCount = 4,
                 RowCount = 1,
                 Margin = new Padding(0, 0, 0, S(8)),
                 BackColor = Color.Transparent
             };
             bottomBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            bottomBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bottomBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bottomBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bottomBar.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -1827,9 +1838,25 @@ namespace QQWeixinSmartLauncher
             };
             btnClose.Click += delegate { Close(); };
 
+            Button btnHotkey = new Button
+            {
+                Text = "全局快捷键",
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(S(12), S(5), S(12), S(5)),
+                Margin = new Padding(0, 0, S(8), 0),
+                Anchor = AnchorStyles.Right
+            };
+            btnHotkey.Click += delegate
+            {
+                using (var dlg = new HotkeySettingsForm())
+                    dlg.ShowDialog(this);
+            };
+
             bottomBar.Controls.Add(_chkLog, 0, 0);
-            bottomBar.Controls.Add(btnOpenDir, 1, 0);
-            bottomBar.Controls.Add(btnClose, 2, 0);
+            bottomBar.Controls.Add(btnHotkey, 1, 0);
+            bottomBar.Controls.Add(btnOpenDir, 2, 0);
+            bottomBar.Controls.Add(btnClose, 3, 0);
             root.Controls.Add(bottomBar, 0, 3);
 
             _lblStatus = new Label
