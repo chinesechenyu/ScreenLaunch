@@ -14,9 +14,29 @@ A **zero-daemon, portable multi-monitor smart launcher** for **any standard Wind
 
 ---
 
-## UI Preview (Real Screenshot with Callouts)
+## UI Preview
 
 ![ScreenLaunch Main UI](./docs/screenshots/ui-main.png)
+
+## Step-by-Step Guide
+
+### Step 1: Choose Multi-Monitor Mode & Move Engine
+
+![Step 1: Choose mode](./docs/screenshots/step1-modes.png)
+
+- **Mode A (Follow Cursor)**: Locks the cursor's monitor at click time and opens/moves the window there. Keeps original size and position if already on that screen.
+- **Mode B (Cold-Start Follow, Hot-Wake in Place)**: Opens on the cursor's screen when not running; brings already-running windows to the front in place.
+- **Mode C (Pin to Portrait)**: Always moves back to your portrait monitor.
+- **Move Engine**: Defaults to atomic SetWindowPlacement with verification & watchdog timeout (10–20 ms), with fallbacks for native Win+Shift+Arrow or wake-only.
+
+### Step 2: Drag & Drop Any .lnk / .exe Shortcut
+
+![Step 2: Dropzone](./docs/screenshots/step2-dropzone.png)
+
+- **Generate per-screen shortcuts** *(optional)*: Automatically creates separate Primary and Secondary screen shortcuts without removing your original shortcut.
+- **Batch drag & drop**: Drop one or many shortcuts (browsers, editors, music players, QQ, WeChat) to preserve target paths, launch arguments, and original icons.
+
+---
 
 ## Pain Points Solved
 
@@ -25,12 +45,10 @@ A **zero-daemon, portable multi-monitor smart launcher** for **any standard Wind
 | Apps keep reopening on the "wrong" monitor | **Mode A (Follow Cursor)**: locks the cursor's display on click and moves/opens there |
 | Running apps shouldn't jump around unexpectedly | **Mode B (Cold-start follow, hot-wake in place)**: launches on cursor's screen, activates running windows in place |
 | Certain apps belong on a portrait / secondary screen | **Mode C (Pin to Portrait)** or generate separate per-screen shortcuts |
-| Chat apps spawn duplicate login prompts or freeze during moves | **Two-stage window filtering + atomic SetWindowPlacement** with verification & watchdog timeout (10–20 ms) |
+| Chat apps spawn duplicate login prompts or freeze during moves | **Two-stage window filtering + atomic SetWindowPlacement** with verification & watchdog timeout |
 | Background window managers consume memory or conflict | **Zero daemon**: 0 processes, 0 MB RAM, 0% CPU when idle |
 
 ## Compatibility Overview
-
-ScreenLaunch is **not limited to QQ / WeChat**. It works via standard Win32 APIs:
 
 | App Category | Support Level | Details |
 | --- | :---: | --- |
@@ -40,14 +58,9 @@ ScreenLaunch is **not limited to QQ / WeChat**. It works via standard Win32 APIs
 | **Launcher-wrapper apps** (process name ≠ main window process) | **Limited** | May fall back to normal launch |
 | **Elevated (Admin) windows** | **Limited** | Windows UIPI blocks SetWindowPlacement from non-admin processes (error 5) |
 
-## Quick Start
+## Download & Build
 
-1. Download the prebuilt package from **[Releases](https://github.com/chinesechenyu/ScreenLaunch/releases)**. *(Note: the v1.5.1 executable inside the zip retains its legacy Chinese filename QQ微信智能启动器.exe, while supporting any standard desktop app.)*
-2. Pick a multi-monitor mode (A / B / C), optionally check per-screen shortcut generation, and drag-and-drop any .lnk shortcuts into the window.
-
-## Build from Source
-
-Run uild.bat (uses the built-in Windows .NET csc.exe, no Visual Studio required).
+Download from **[Releases](https://github.com/chinesechenyu/ScreenLaunch/releases)** *(note: the v1.5.1 executable retains its legacy filename QQ微信智能启动器.exe, while supporting any standard desktop app)*. Run uild.bat to compile from source with the built-in Windows .NET compiler.
 
 ## License
 
