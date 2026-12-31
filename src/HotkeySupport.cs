@@ -1,4 +1,4 @@
-// HotkeySupport.cs -- ScreenLaunch 超轻量全局热键监听 & 可视化绑定设置组件
+// HotkeySupport.cs -- 通用超轻量全局热键监听 & DPI 自适应可缩放绑定设置组件
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -112,48 +112,21 @@ namespace QQWeixinSmartLauncher
         private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct KBDLLHOOKSTRUCT
-        {
-            public uint vkCode;
-            public uint scanCode;
-            public uint flags;
-            public uint time;
-            public IntPtr dwExtraInfo;
-        }
-
+        private struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Sequential)]
-        private struct MSG
-        {
-            public IntPtr hwnd;
-            public uint message;
-            public IntPtr wParam;
-            public IntPtr lParam;
-            public uint time;
-            public Point pt;
-        }
+        private struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public Point pt; }
 
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
-        [DllImport("user32.dll")]
-        private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
-        [DllImport("user32.dll")]
-        private static extern short GetAsyncKeyState(int vKey);
-        [DllImport("user32.dll")]
-        private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
-        [DllImport("user32.dll")]
-        private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
-        [DllImport("user32.dll")]
-        private static extern bool TranslateMessage(ref MSG lpMsg);
-        [DllImport("user32.dll")]
-        private static extern IntPtr DispatchMessage(ref MSG lpMsg);
-        [DllImport("kernel32.dll")]
-        private static extern IntPtr GetModuleHandle(string lpModuleName);
-        [DllImport("kernel32.dll")]
-        private static extern uint GetCurrentThreadId();
-        [DllImport("kernel32.dll")]
-        private static extern uint GetTickCount();
+        [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
+        [DllImport("user32.dll", SetLastError = true)] private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+        [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+        [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG lpMsg);
+        [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG lpMsg);
+        [DllImport("kernel32.dll")] private static extern IntPtr GetModuleHandle(string lpModuleName);
+        [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+        [DllImport("kernel32.dll")] private static extern uint GetTickCount();
 
         public static bool IsPureModifier(int vk)
         {
@@ -167,20 +140,11 @@ namespace QQWeixinSmartLauncher
         {
             reason = "";
             if (vk <= 0) { reason = "请先按下一个有效按键。"; return false; }
-            if (IsPureModifier(vk))
+            if (IsPureModifier(vk)) { reason = "不能只绑定修饰键（Ctrl/Alt/Shift/Win），请搭配其他按键或单绑菜单键（Menu）。"; return false; }
+            if (mods == 0 && ((vk >= 0x41 && vk <= 0x5A) || (vk >= 0x30 && vk <= 0x39)))
             {
-                reason = "不能只绑定修饰键（Ctrl/Alt/Shift/Win），请搭配其他按键或单绑菜单键（Menu）。";
+                reason = "为避免影响正常打字，单键不允许绑定纯字母（A-Z）或纯数字（0-9）。请改用菜单键、F1-F24 等功能键，或搭配 Ctrl/Alt/Shift/Win/Menu 组合键。";
                 return false;
-            }
-            if (mods == 0)
-            {
-                bool isLetter = vk >= 0x41 && vk <= 0x5A;
-                bool isDigit = vk >= 0x30 && vk <= 0x39;
-                if (isLetter || isDigit)
-                {
-                    reason = "为避免影响正常打字，单键不允许绑定纯字母（A-Z）或纯数字（0-9）。请改用菜单键、F1-F24 等功能键，或搭配 Ctrl/Alt/Shift/Win/Menu 组合键。";
-                    return false;
-                }
             }
             return true;
         }
@@ -202,54 +166,30 @@ namespace QQWeixinSmartLauncher
         {
             if (vk == VK_APPS) return "Menu (菜单键)";
             if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x6F);
-            if (vk >= 0x41 && vk <= 0x5A) return ((char)vk).ToString();
-            if (vk >= 0x30 && vk <= 0x39) return ((char)vk).ToString();
+            if ((vk >= 0x41 && vk <= 0x5A) || (vk >= 0x30 && vk <= 0x39)) return ((char)vk).ToString();
             if (vk >= 0x60 && vk <= 0x69) return "Num" + (vk - 0x60);
             switch (vk)
             {
-                case 0x13: return "Pause";
-                case 0x14: return "CapsLock";
-                case 0x20: return "Space";
-                case 0x21: return "PageUp";
-                case 0x22: return "PageDown";
-                case 0x23: return "End";
-                case 0x24: return "Home";
-                case 0x25: return "Left";
-                case 0x26: return "Up";
-                case 0x27: return "Right";
-                case 0x28: return "Down";
-                case 0x2C: return "PrintScreen";
-                case 0x2D: return "Insert";
-                case 0x2E: return "Delete";
-                case 0x6A: return "Num*";
-                case 0x6B: return "Num+";
-                case 0x6D: return "Num-";
-                case 0x6E: return "Num.";
-                case 0x6F: return "Num/";
-                case 0x90: return "NumLock";
-                case 0x91: return "ScrollLock";
-                case 0x09: return "Tab";
-                case 0x08: return "Backspace";
-                case 0x0D: return "Enter";
-                case 0x1B: return "Esc";
-                case 0xBA: return ";";
-                case 0xBB: return "=";
-                case 0xBC: return ",";
-                case 0xBD: return "-";
-                case 0xBE: return ".";
-                case 0xBF: return "/";
-                case 0xC0: return "`";
-                case 0xDB: return "[";
-                case 0xDC: return "\\";
-                case 0xDD: return "]";
-                case 0xDE: return "'";
+                case 0x13: return "Pause"; case 0x14: return "CapsLock"; case 0x20: return "Space";
+                case 0x21: return "PageUp"; case 0x22: return "PageDown"; case 0x23: return "End"; case 0x24: return "Home";
+                case 0x25: return "Left"; case 0x26: return "Up"; case 0x27: return "Right"; case 0x28: return "Down";
+                case 0x2C: return "PrintScreen"; case 0x2D: return "Insert"; case 0x2E: return "Delete";
+                case 0x6A: return "Num*"; case 0x6B: return "Num+"; case 0x6D: return "Num-"; case 0x6E: return "Num."; case 0x6F: return "Num/";
+                case 0x90: return "NumLock"; case 0x91: return "ScrollLock";
+                case 0x09: return "Tab"; case 0x08: return "Backspace"; case 0x0D: return "Enter"; case 0x1B: return "Esc";
+                case 0xBA: return ";"; case 0xBB: return "="; case 0xBC: return ","; case 0xBD: return "-";
+                case 0xBE: return "."; case 0xBF: return "/"; case 0xC0: return "`"; case 0xDB: return "[";
+                case 0xDC: return "\\"; case 0xDD: return "]"; case 0xDE: return "'";
                 default: return ((Keys)vk).ToString();
             }
         }
 
         public static string GetTargetExePath()
         {
-            return typeof(HotkeyService).Assembly.Location;
+            string dir = Path.GetDirectoryName(typeof(HotkeyService).Assembly.Location);
+            if (string.IsNullOrEmpty(dir)) dir = AppDomain.CurrentDomain.BaseDirectory;
+            string preferred = typeof(HotkeyService).Assembly.Location;
+            return File.Exists(preferred) ? preferred : typeof(HotkeyService).Assembly.Location;
         }
 
         public static bool IsDaemonRunning()
@@ -261,18 +201,8 @@ namespace QQWeixinSmartLauncher
 
         public static void StopDaemon()
         {
-            try
-            {
-                EventWaitHandle ev;
-                if (EventWaitHandle.TryOpenExisting(StopEventName, out ev))
-                    using (ev) { ev.Set(); }
-            }
-            catch { }
-            for (int i = 0; i < 20; i++)
-            {
-                if (!IsDaemonRunning()) return;
-                Thread.Sleep(50);
-            }
+            try { EventWaitHandle ev; if (EventWaitHandle.TryOpenExisting(StopEventName, out ev)) using (ev) { ev.Set(); } } catch { }
+            for (int i = 0; i < 20; i++) { if (!IsDaemonRunning()) return; Thread.Sleep(50); }
         }
 
         public static void StartDaemonIfEnabled(HotkeyConfig cfg)
@@ -282,10 +212,7 @@ namespace QQWeixinSmartLauncher
             string reason;
             if (!cfg.Enabled || !IsAllowedHotkey(cfg.VkCode, cfg.Modifiers, out reason)) return;
             string exe = GetTargetExePath();
-            var psi = new ProcessStartInfo(exe, "--hotkey-daemon");
-            psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.WorkingDirectory = Path.GetDirectoryName(exe);
+            var psi = new ProcessStartInfo(exe, "--hotkey-daemon") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) };
             Process.Start(psi);
         }
 
@@ -306,9 +233,8 @@ namespace QQWeixinSmartLauncher
         private static IntPtr _hook = IntPtr.Zero;
         private static LowLevelKeyboardProc _procDelegate;
         private static HotkeyConfig _activeCfg;
-        private static bool _appsDown = false;
-        private static bool _appsUsedAsMod = false;
-        private static uint _lastFireTick = 0;
+        private static bool _appsDown, _appsUsedAsMod;
+        private static uint _lastFireTick;
 
         public static int RunDaemon()
         {
@@ -318,41 +244,20 @@ namespace QQWeixinSmartLauncher
                 if (!created) return 0;
                 _activeCfg = HotkeyConfig.Load();
                 string reason;
-                if (!_activeCfg.Enabled || !IsAllowedHotkey(_activeCfg.VkCode, _activeCfg.Modifiers, out reason))
-                    return 0;
-
+                if (!_activeCfg.Enabled || !IsAllowedHotkey(_activeCfg.VkCode, _activeCfg.Modifiers, out reason)) return 0;
                 bool stopCreated;
                 using (var stopEvent = new EventWaitHandle(false, EventResetMode.AutoReset, StopEventName, out stopCreated))
                 {
                     uint mainThreadId = GetCurrentThreadId();
-                    var watcher = new Thread(delegate ()
-                    {
-                        stopEvent.WaitOne();
-                        PostThreadMessage(mainThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
-                    });
-                    watcher.IsBackground = true;
+                    var watcher = new Thread(delegate () { stopEvent.WaitOne(); PostThreadMessage(mainThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero); }) { IsBackground = true };
                     watcher.Start();
-
                     _procDelegate = HookCallback;
                     using (var curProc = Process.GetCurrentProcess())
                     using (var curMod = curProc.MainModule)
                         _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _procDelegate, GetModuleHandle(curMod.ModuleName), 0);
                     if (_hook == IntPtr.Zero) return 1;
-
-                    try
-                    {
-                        MSG msg;
-                        while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0)
-                        {
-                            TranslateMessage(ref msg);
-                            DispatchMessage(ref msg);
-                        }
-                    }
-                    finally
-                    {
-                        UnhookWindowsHookEx(_hook);
-                        _hook = IntPtr.Zero;
-                    }
+                    try { MSG msg; while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref msg); DispatchMessage(ref msg); } }
+                    finally { UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; }
                 }
             }
             return 0;
@@ -379,11 +284,7 @@ namespace QQWeixinSmartLauncher
                 try
                 {
                     string exe = GetTargetExePath();
-                    var psi = new ProcessStartInfo(exe);
-                    psi.UseShellExecute = false;
-                    psi.CreateNoWindow = true;
-                    psi.WorkingDirectory = Path.GetDirectoryName(exe);
-                    Process.Start(psi);
+                    Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) });
                 }
                 catch { }
             });
@@ -398,41 +299,26 @@ namespace QQWeixinSmartLauncher
                 bool isUp = (msg == WM_KEYUP || msg == WM_SYSKEYUP);
                 KBDLLHOOKSTRUCT kb = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
                 int vk = (int)kb.vkCode;
-                bool injected = (kb.flags & 0x10) != 0;
-
-                if (!injected)
+                if ((kb.flags & 0x10) == 0)
                 {
                     if (vk == VK_APPS)
                     {
                         if (isDown)
                         {
                             if (!_appsDown) { _appsDown = true; _appsUsedAsMod = false; }
-                            if ((_activeCfg.Modifiers == 0 && _activeCfg.VkCode == VK_APPS) ||
-                                ((_activeCfg.Modifiers & HotkeyConfig.ModApps) != 0))
-                                return new IntPtr(1);
+                            if ((_activeCfg.Modifiers == 0 && _activeCfg.VkCode == VK_APPS) || ((_activeCfg.Modifiers & HotkeyConfig.ModApps) != 0)) return new IntPtr(1);
                         }
                         else if (isUp)
                         {
-                            bool wasUsed = _appsUsedAsMod;
-                            _appsDown = false;
-                            _appsUsedAsMod = false;
-                            if (_activeCfg.Modifiers == 0 && _activeCfg.VkCode == VK_APPS)
-                            {
-                                if (!wasUsed) FireActionAsync();
-                                return new IntPtr(1);
-                            }
-                            if ((_activeCfg.Modifiers & HotkeyConfig.ModApps) != 0 && wasUsed)
-                                return new IntPtr(1);
+                            bool wasUsed = _appsUsedAsMod; _appsDown = false; _appsUsedAsMod = false;
+                            if (_activeCfg.Modifiers == 0 && _activeCfg.VkCode == VK_APPS) { if (!wasUsed) FireActionAsync(); return new IntPtr(1); }
+                            if ((_activeCfg.Modifiers & HotkeyConfig.ModApps) != 0 && wasUsed) return new IntPtr(1);
                         }
                     }
                     else if (isDown)
                     {
                         if (_appsDown) _appsUsedAsMod = true;
-                        if (vk == _activeCfg.VkCode && CurrentSystemMods() == _activeCfg.Modifiers)
-                        {
-                            FireActionAsync();
-                            return new IntPtr(1);
-                        }
+                        if (vk == _activeCfg.VkCode && CurrentSystemMods() == _activeCfg.Modifiers) { FireActionAsync(); return new IntPtr(1); }
                     }
                 }
             }
@@ -443,18 +329,16 @@ namespace QQWeixinSmartLauncher
     internal sealed class HotkeySettingsForm : Form
     {
         private readonly HotkeyConfig _cfg;
-        private int _pendingVk;
-        private int _pendingMods;
-        private bool _recording;
-        private bool _recAppsDown;
+        private int _pendingVk, _pendingMods;
+        private bool _recording, _recAppsDown;
 
-        private readonly CheckBox _chkEnabled;
-        private readonly CheckBox _chkAutoStart;
+        private readonly CheckBox _chkEnabled, _chkAutoStart;
         private readonly TextBox _txtKey;
-        private readonly Button _btnRecord;
-        private readonly Button _btnClear;
-        private readonly Label _lblHint;
-        private readonly Label _lblStatus;
+        private readonly Button _btnRecord, _btnClear;
+        private readonly Label _lblHint, _lblStatus;
+        private float _scale = 1f;
+
+        private int S(int px) { return (int)Math.Round(px * _scale); }
 
         public HotkeySettingsForm()
         {
@@ -462,85 +346,169 @@ namespace QQWeixinSmartLauncher
             _pendingVk = _cfg.VkCode;
             _pendingMods = _cfg.Modifiers;
 
+            using (var g = CreateGraphics()) _scale = Math.Max(1f, g.DpiX / 96f);
+
             Text = "ScreenLaunch 全局快捷键设置";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(440, 290);
-            Font = new Font("Microsoft YaHei UI", 9.5f);
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = true;
+            StartPosition = FormStartPosition.CenterScreen;
+            Font = new Font("Microsoft YaHei UI", 10f);
             KeyPreview = true;
             BackColor = Color.FromArgb(248, 250, 252);
+            MinimumSize = new Size(S(560), S(350));
+            ClientSize = new Size(S(640), S(380));
+
+            var root = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(S(24), S(20), S(24), S(18)),
+                ColumnCount = 1,
+                RowCount = 7,
+                BackColor = Color.Transparent
+            };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var lblTitle = new Label
             {
                 Text = "全局快捷键绑定（可选 · 默认关闭）",
-                Font = new Font("Microsoft YaHei UI", 11.5f, FontStyle.Bold),
+                Font = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(15, 23, 42),
-                Location = new Point(22, 18),
-                AutoSize = true
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, S(12))
             };
 
             _chkEnabled = new CheckBox
             {
-                Text = "启用后台快捷键监听（关闭后零内存/CPU 占用，宏调用不受影响）",
+                Text = "启用后台快捷键监听（关闭后零内存 / CPU 占用，宏调用不受影响）",
                 Checked = _cfg.Enabled,
-                Location = new Point(22, 54),
-                Size = new Size(396, 26),
-                ForeColor = Color.FromArgb(30, 41, 59)
+                AutoSize = true,
+                ForeColor = Color.FromArgb(30, 41, 59),
+                Margin = new Padding(0, 0, 0, S(14))
             };
 
-            var lblKey = new Label { Text = "触发按键：", Location = new Point(22, 96), AutoSize = true, ForeColor = Color.FromArgb(51, 65, 85) };
+            var keyRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                ColumnCount = 4,
+                RowCount = 1,
+                Margin = new Padding(0, 0, 0, S(8))
+            };
+            keyRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            keyRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            keyRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            keyRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var lblKey = new Label
+            {
+                Text = "触发按键：",
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                ForeColor = Color.FromArgb(51, 65, 85),
+                Margin = new Padding(0, 0, S(8), 0)
+            };
+
             _txtKey = new TextBox
             {
                 ReadOnly = true,
-                Location = new Point(98, 92),
-                Size = new Size(190, 26),
+                Dock = DockStyle.Fill,
                 Text = HotkeyService.FormatHotkey(_pendingVk, _pendingMods),
                 BackColor = Color.White,
-                TextAlign = HorizontalAlignment.Center
+                TextAlign = HorizontalAlignment.Center,
+                Margin = new Padding(0, S(3), S(10), S(3))
             };
 
-            _btnRecord = new Button { Text = "点击录制", Location = new Point(296, 91), Size = new Size(76, 28) };
+            _btnRecord = new Button
+            {
+                Text = "点击录制",
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(S(14), S(5), S(14), S(5)),
+                Margin = new Padding(0, 0, S(8), 0)
+            };
             _btnRecord.Click += delegate { ToggleRecord(); };
 
-            _btnClear = new Button { Text = "清除", Location = new Point(376, 91), Size = new Size(46, 28) };
+            _btnClear = new Button
+            {
+                Text = "清除",
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(S(14), S(5), S(14), S(5)),
+                Margin = new Padding(0)
+            };
             _btnClear.Click += delegate
             {
-                _recording = false;
-                _btnRecord.Text = "点击录制";
-                _pendingVk = 0;
-                _pendingMods = 0;
-                _txtKey.Text = "未绑定";
+                _recording = false; _recAppsDown = false; _btnRecord.Text = "点击录制";
+                _pendingVk = 0; _pendingMods = 0; _txtKey.Text = "未绑定";
                 _lblHint.ForeColor = Color.FromArgb(100, 116, 139);
-                _lblHint.Text = "单键允许除纯字母/数字外所有按键（如 Menu、F9、Pause）；组合键不限。";
+                _lblHint.Text = "单键允许除纯字母 / 数字外所有按键（如 Menu、F9、Pause）；组合键（含 Ctrl / Alt / Shift / Win / Menu）不限。";
             };
+
+            keyRow.Controls.Add(lblKey, 0, 0);
+            keyRow.Controls.Add(_txtKey, 1, 0);
+            keyRow.Controls.Add(_btnRecord, 2, 0);
+            keyRow.Controls.Add(_btnClear, 3, 0);
 
             _lblHint = new Label
             {
-                Text = "单键允许除纯字母/数字外所有按键（如 Menu、F9、Pause）；组合键不限。",
-                Location = new Point(22, 128),
-                Size = new Size(398, 38),
+                Text = "单键允许除纯字母 / 数字外所有按键（如 Menu、F9、Pause）；组合键（含 Ctrl / Alt / Shift / Win / Menu）不限。",
+                Dock = DockStyle.Fill,
+                AutoSize = true,
                 ForeColor = Color.FromArgb(100, 116, 139),
-                Font = new Font("Microsoft YaHei UI", 8.5f)
+                Font = new Font("Microsoft YaHei UI", 9f),
+                Margin = new Padding(0, S(4), 0, S(12))
             };
 
             _chkAutoStart = new CheckBox
             {
                 Text = "开机自动启动快捷键监听（仅在启用快捷键时生效）",
                 Checked = _cfg.AutoStart,
-                Location = new Point(22, 174),
-                Size = new Size(396, 24),
-                ForeColor = Color.FromArgb(51, 65, 85)
+                AutoSize = true,
+                ForeColor = Color.FromArgb(51, 65, 85),
+                Margin = new Padding(0, 0, 0, S(10))
             };
 
-            _lblStatus = new Label { Text = "", Location = new Point(22, 206), Size = new Size(396, 22), Font = new Font("Microsoft YaHei UI", 8.75f) };
+            _lblStatus = new Label
+            {
+                Text = "",
+                AutoSize = true,
+                Font = new Font("Microsoft YaHei UI", 9.5f),
+                Margin = new Padding(0, 0, 0, S(14))
+            };
+
+            var btnRow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.RightToLeft,
+                AutoSize = true,
+                Margin = new Padding(0)
+            };
+
+            var btnClose = new Button
+            {
+                Text = "关闭",
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(S(20), S(7), S(20), S(7)),
+                Margin = new Padding(0)
+            };
+            btnClose.Click += delegate { Close(); };
 
             var btnSave = new Button
             {
                 Text = "保存并应用",
-                Location = new Point(228, 238),
-                Size = new Size(100, 32),
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(S(22), S(7), S(22), S(7)),
+                Margin = new Padding(S(10), 0, 0, 0),
                 BackColor = Color.FromArgb(0, 120, 212),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -548,10 +516,18 @@ namespace QQWeixinSmartLauncher
             btnSave.FlatAppearance.BorderSize = 0;
             btnSave.Click += delegate { SaveAndApply(); };
 
-            var btnClose = new Button { Text = "关闭", Location = new Point(336, 238), Size = new Size(84, 32) };
-            btnClose.Click += delegate { Close(); };
+            btnRow.Controls.Add(btnClose);
+            btnRow.Controls.Add(btnSave);
 
-            Controls.AddRange(new Control[] { lblTitle, _chkEnabled, lblKey, _txtKey, _btnRecord, _btnClear, _lblHint, _chkAutoStart, _lblStatus, btnSave, btnClose });
+            root.Controls.Add(lblTitle, 0, 0);
+            root.Controls.Add(_chkEnabled, 0, 1);
+            root.Controls.Add(keyRow, 0, 2);
+            root.Controls.Add(_lblHint, 0, 3);
+            root.Controls.Add(_chkAutoStart, 0, 4);
+            root.Controls.Add(_lblStatus, 0, 5);
+            root.Controls.Add(btnRow, 0, 6);
+            Controls.Add(root);
+
             RefreshStatus();
         }
 
@@ -564,8 +540,7 @@ namespace QQWeixinSmartLauncher
 
         private void ToggleRecord()
         {
-            _recording = !_recording;
-            _recAppsDown = false;
+            _recording = !_recording; _recAppsDown = false;
             _btnRecord.Text = _recording ? "按任意键..." : "点击录制";
             if (_recording)
             {
@@ -574,10 +549,7 @@ namespace QQWeixinSmartLauncher
                 _lblHint.Text = "请按下要绑定的单键或组合键（例如 Menu、Menu+L、F10、Ctrl+Alt+L）...";
                 Focus();
             }
-            else
-            {
-                _txtKey.Text = HotkeyService.FormatHotkey(_pendingVk, _pendingMods);
-            }
+            else _txtKey.Text = HotkeyService.FormatHotkey(_pendingVk, _pendingMods);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -588,8 +560,7 @@ namespace QQWeixinSmartLauncher
                 int vk = (int)(msg.WParam.ToInt64() & 0xFFFF);
                 if (vk == 0x1B)
                 {
-                    _recording = false;
-                    _btnRecord.Text = "点击录制";
+                    _recording = false; _recAppsDown = false; _btnRecord.Text = "点击录制";
                     _txtKey.Text = HotkeyService.FormatHotkey(_pendingVk, _pendingMods);
                     _lblHint.ForeColor = Color.FromArgb(100, 116, 139);
                     _lblHint.Text = "已取消录制。";
@@ -597,31 +568,22 @@ namespace QQWeixinSmartLauncher
                 }
                 if (vk == HotkeyService.VK_APPS)
                 {
-                    _recAppsDown = true;
-                    _pendingVk = vk;
-                    _pendingMods = 0;
+                    _recAppsDown = true; _pendingVk = vk; _pendingMods = 0;
                     _txtKey.Text = "Menu (菜单键) - 松开单绑或再按其他键组合";
                     return true;
                 }
                 if (HotkeyService.IsPureModifier(vk)) return true;
-
                 int mods = 0;
                 if ((Control.ModifierKeys & Keys.Control) != 0) mods |= HotkeyConfig.ModCtrl;
                 if ((Control.ModifierKeys & Keys.Alt) != 0) mods |= HotkeyConfig.ModAlt;
                 if ((Control.ModifierKeys & Keys.Shift) != 0) mods |= HotkeyConfig.ModShift;
                 if (_recAppsDown) mods |= HotkeyConfig.ModApps;
-
                 string reason;
                 if (!HotkeyService.IsAllowedHotkey(vk, mods, out reason))
                 {
-                    _lblHint.ForeColor = Color.FromArgb(220, 38, 38);
-                    _lblHint.Text = reason;
-                    return true;
+                    _lblHint.ForeColor = Color.FromArgb(220, 38, 38); _lblHint.Text = reason; return true;
                 }
-                _pendingVk = vk;
-                _pendingMods = mods;
-                _recording = false;
-                _recAppsDown = false;
+                _pendingVk = vk; _pendingMods = mods; _recording = false; _recAppsDown = false;
                 _btnRecord.Text = "点击录制";
                 _txtKey.Text = HotkeyService.FormatHotkey(_pendingVk, _pendingMods);
                 _lblHint.ForeColor = Color.FromArgb(22, 163, 74);
@@ -635,16 +597,12 @@ namespace QQWeixinSmartLauncher
         {
             if (_recording && _recAppsDown && (int)e.KeyCode == HotkeyService.VK_APPS)
             {
-                _pendingVk = HotkeyService.VK_APPS;
-                _pendingMods = 0;
-                _recording = false;
-                _recAppsDown = false;
+                _pendingVk = HotkeyService.VK_APPS; _pendingMods = 0; _recording = false; _recAppsDown = false;
                 _btnRecord.Text = "点击录制";
                 _txtKey.Text = HotkeyService.FormatHotkey(_pendingVk, _pendingMods);
                 _lblHint.ForeColor = Color.FromArgb(22, 163, 74);
                 _lblHint.Text = "已录制 Menu (菜单键)！点击“保存并应用”即可生效。";
-                e.Handled = true;
-                return;
+                e.Handled = true; return;
             }
             base.OnKeyUp(e);
         }
@@ -653,14 +611,8 @@ namespace QQWeixinSmartLauncher
         {
             string reason;
             if (_chkEnabled.Checked && !HotkeyService.IsAllowedHotkey(_pendingVk, _pendingMods, out reason))
-            {
-                MessageBox.Show(reason, "按键无效", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            _cfg.Enabled = _chkEnabled.Checked;
-            _cfg.VkCode = _pendingVk;
-            _cfg.Modifiers = _pendingMods;
-            _cfg.AutoStart = _chkAutoStart.Checked;
+            { MessageBox.Show(reason, "按键无效", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            _cfg.Enabled = _chkEnabled.Checked; _cfg.VkCode = _pendingVk; _cfg.Modifiers = _pendingMods; _cfg.AutoStart = _chkAutoStart.Checked;
             _cfg.Save();
             HotkeyService.StartDaemonIfEnabled(_cfg);
             Thread.Sleep(150);
