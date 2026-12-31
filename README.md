@@ -1,5 +1,11 @@
 # ScreenLaunch（Windows 多屏应用智能启动器）
 
+> [!IMPORTANT]
+> **⌨️ 支持普通键盘全局快捷键绑定（v1.6.0 新特性 · 默认关闭）**
+> 无需宏控制台！可绑定 **`Menu / AppsKey` 菜单键**、`F1–F24`、`Pause` 等所有非字母/数字单键，以及任意 `Ctrl / Alt / Shift / Win / Menu + 按键` 组合键。**默认关闭（0 内存 / 0 CPU 占用）**，可随时彻底关闭，原有宏/命令行调用 100% 保持不变。
+> 设置入口：在 `QQ微信智能启动器.exe --settings` 底部点击「全局快捷键」 · 参数：`--hotkey-daemon` / `--hotkey-stop`
+
+
 **[中文](./README.md) | [English](./README.en.md)**
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?logo=windows)
